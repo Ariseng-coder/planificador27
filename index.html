@@ -29,7 +29,7 @@
         <span class="text-xs underline">Cambiar</span>
       </button>
 
-      <p class="text-xs text-slate-500">Arriba: <strong>Yo</strong> · Abajo: <strong>Mi mujer</strong> · Toca un día para editar o añadir nota</p>
+      <p class="text-xs text-slate-500">Arriba: <strong>Yo</strong> · Abajo: <strong>Mi mujer</strong> · Toca un día para editar o usar rellenado rápido</p>
     </div>
 
     <!-- Navegación de meses -->
@@ -105,9 +105,21 @@
         <div id="optionsElla" class="grid grid-cols-3 gap-1.5"></div>
       </div>
 
+      <!-- Relleno rápido -->
+      <div class="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+        <p class="text-xs font-bold text-blue-900">⚡ Relleno rápido (desde este día)</p>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="btn6WeeksYo" type="button" class="py-2 px-2 rounded-lg bg-blue-600 text-white text-[11px] font-semibold">Yo: +6 sem Obligatoria</button>
+          <button id="btn6WeeksElla" type="button" class="py-2 px-2 rounded-lg bg-blue-600 text-white text-[11px] font-semibold">Ella: +6 sem Obligatoria</button>
+          <button id="btnWeekYo" type="button" class="py-2 px-2 rounded-lg bg-slate-800 text-white text-[11px] font-semibold">Yo: toda la semana (L-D)</button>
+          <button id="btnWeekElla" type="button" class="py-2 px-2 rounded-lg bg-slate-800 text-white text-[11px] font-semibold">Ella: toda la semana (L-D)</button>
+        </div>
+        <p class="text-[10px] text-blue-700">Para «toda la semana», elige primero el estado arriba (Flexible, Vacaciones, etc.) y pulsa el botón.</p>
+      </div>
+
       <div class="flex gap-2 pt-1">
         <button id="btnSetBirth" class="flex-1 py-2.5 rounded-xl bg-pink-100 text-pink-800 text-xs font-semibold">👶 Marcar nacimiento</button>
-        <button id="btnSaveDay" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">Guardar</button>
+        <button id="btnSaveDay" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">Guardar día</button>
       </div>
     </div>
   </div>
@@ -132,12 +144,12 @@
     ];
 
     const STATUS_LIST = [
-      { id: '', label: 'Ninguno', bg: 'bg-slate-100', text: 'text-slate-600', dot: 'bg-transparent' },
-      { id: 'obligatoria', label: 'Obligatoria', bg: 'bg-blue-600', text: 'text-white', dot: 'bg-blue-600' },
-      { id: 'flexible', label: 'Flexible', bg: 'bg-emerald-500', text: 'text-white', dot: 'bg-emerald-500' },
-      { id: 'vacaciones', label: 'Vacaciones', bg: 'bg-amber-400', text: 'text-slate-900', dot: 'bg-amber-400' },
-      { id: 'festivo', label: 'Festivo', bg: 'bg-purple-500', text: 'text-white', dot: 'bg-purple-500' },
-      { id: 'examen', label: 'Examen', bg: 'bg-rose-500', text: 'text-white', dot: 'bg-rose-500' }
+      { id: '', label: 'Ninguno', bg: 'bg-slate-100', text: 'text-slate-600' },
+      { id: 'obligatoria', label: 'Obligatoria', bg: 'bg-blue-600', text: 'text-white' },
+      { id: 'flexible', label: 'Flexible', bg: 'bg-emerald-500', text: 'text-white' },
+      { id: 'vacaciones', label: 'Vacaciones', bg: 'bg-amber-400', text: 'text-slate-900' },
+      { id: 'festivo', label: 'Festivo', bg: 'bg-purple-500', text: 'text-white' },
+      { id: 'examen', label: 'Examen', bg: 'bg-rose-500', text: 'text-white' }
     ];
 
     const STATUS_MAP = Object.fromEntries(STATUS_LIST.map(s => [s.id, s]));
@@ -170,12 +182,43 @@
 
     function pad(n) { return String(n).padStart(2, '0'); }
     function dateKey(y, m, d) { return `${y}-${pad(m + 1)}-${pad(d)}`; }
+    function keyFromDate(dt) { return dateKey(dt.getFullYear(), dt.getMonth(), dt.getDate()); }
+    function dateFromKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
 
     function formatHumanDate(key) {
       if (!key) return 'Sin elegir';
       const [y, m, d] = key.split('-').map(Number);
       const monthsEs = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
       return `${d} ${monthsEs[m - 1]} ${y}`;
+    }
+
+    function applyRangeDays(startKey, count, who, statusVal) {
+      const start = dateFromKey(startKey);
+      for (let i = 0; i < count; i++) {
+        const dt = new Date(start);
+        dt.setDate(start.getDate() + i);
+        const k = keyFromDate(dt);
+        const rec = state.days[k] || { yo: '', ella: '', note: '' };
+        rec[who] = statusVal;
+        if (!rec.yo && !rec.ella && !(rec.note || '').trim()) {
+          delete state.days[k];
+        } else {
+          state.days[k] = rec;
+        }
+      }
+      saveState();
+      renderCalendars();
+      closeDayModal();
+    }
+
+    function applyFullWeek(anyKey, who, statusVal) {
+      const dt = dateFromKey(anyKey);
+      const offsetToMonday = (dt.getDay() + 6) % 7;
+      dt.setDate(dt.getDate() - offsetToMonday);
+      applyRangeDays(keyFromDate(dt), 7, who, statusVal);
     }
 
     function renderMonthSelect() {
@@ -189,7 +232,7 @@
 
       container.innerHTML = list.map(info => {
         const firstDay = new Date(info.y, info.m, 1);
-        const startOffset = (firstDay.getDay() + 6) % 7; // Lunes=0
+        const startOffset = (firstDay.getDay() + 6) % 7;
         const daysInMonth = new Date(info.y, info.m + 1, 0).getDate();
 
         let cells = '';
@@ -316,6 +359,19 @@
       saveState();
       renderCalendars();
       closeDayModal();
+    });
+
+    document.getElementById('btn6WeeksYo').addEventListener('click', () => {
+      if (selectedDate) applyRangeDays(selectedDate, 42, 'yo', 'obligatoria');
+    });
+    document.getElementById('btn6WeeksElla').addEventListener('click', () => {
+      if (selectedDate) applyRangeDays(selectedDate, 42, 'ella', 'obligatoria');
+    });
+    document.getElementById('btnWeekYo').addEventListener('click', () => {
+      if (selectedDate) applyFullWeek(selectedDate, 'yo', tempYo);
+    });
+    document.getElementById('btnWeekElla').addEventListener('click', () => {
+      if (selectedDate) applyFullWeek(selectedDate, 'ella', tempElla);
     });
 
     document.getElementById('btnSetBirth').addEventListener('click', () => {
