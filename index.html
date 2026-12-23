@@ -1,1082 +1,403 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="theme-color" content="#0f172a">
-    <title>Planificador 2027–2028 (v3 con Notas)</title>
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Fuente Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f8fafc;
-            color: #0f172a;
-            -webkit-tap-highlight-color: transparent;
-        }
-        .day-cell {
-            touch-action: manipulation;
-            transition: transform 0.08s ease;
-        }
-        .day-cell:active {
-            transform: scale(0.96);
-        }
-        @keyframes sheetUp {
-            from { transform: translateY(100%); opacity: 0.7; }
-            to { transform: translateY(0); opacity: 1; }
-        }
-        .sheet-animate {
-            animation: sheetUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Planificador 2027-2028</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    .day-cell { min-height: 58px; }
+    .half-yo { border-top-left-radius: 6px; border-top-right-radius: 6px; }
+    .half-ella { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-800 pb-10">
 
-    <!-- Contenedor principal (todo hace scroll normal, sin cabeceras ni barras fijas) -->
-    <div class="max-w-2xl w-full mx-auto px-3 sm:px-5 py-3 sm:py-5 space-y-4">
+  <div class="max-w-md mx-auto p-3 space-y-3">
+    <!-- Cabecera -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <h1 class="text-lg font-bold text-slate-900">Planificador 2027–2028</h1>
+        <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 whitespace-nowrap">● Guardado auto</span>
+      </div>
 
-        <!-- Tarjeta superior compacta: título, estado, fecha de nacimiento y sala -->
-        <header class="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-sm space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <h1 class="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight">
-                    Planificador 2027–2028
-                </h1>
-                <!-- Indicador discreto de sincronización -->
-                <span id="syncBadge" class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                    <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                    <span id="syncText">Sincronizando...</span>
-                </span>
-            </div>
+      <button id="btnBirthDate" class="w-full text-left bg-pink-50 border border-pink-200 text-pink-800 rounded-xl px-3 py-2 text-sm font-medium flex items-center justify-between">
+        <span id="birthLabel">👶 Fecha de nacimiento: Sin elegir</span>
+        <span class="text-xs underline">Cambiar</span>
+      </button>
 
-            <!-- Indicador de fecha de nacimiento -->
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="inline-flex items-center gap-2 bg-pink-50 border border-pink-200 rounded-full px-3 py-1 text-xs font-bold text-pink-800">
-                    <span>👶</span>
-                    <span>Fecha de nacimiento: <strong id="birthDateLabel" class="text-pink-950">Sin elegir</strong></span>
-                </div>
-                <p class="text-[11px] text-slate-500">
-                    Arriba: <strong>Yo</strong> · Abajo: <strong>Mi mujer</strong>
-                </p>
-            </div>
+      <p class="text-xs text-slate-500">Arriba: <strong>Yo</strong> · Abajo: <strong>Mi mujer</strong> · Toca un día para editar o añadir nota</p>
+    </div>
 
-            <!-- Código de familia/sala compactado -->
-            <div class="flex items-center gap-1.5 pt-1 border-t border-slate-100">
-                <input
-                    type="text"
-                    id="roomCodeInput"
-                    placeholder="ej: familia-2027"
-                    aria-label="Código de familia o sala"
-                    class="flex-1 min-w-0 h-9 rounded-xl border border-slate-300 bg-slate-50 px-2.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
-                >
-                <button
-                    type="button"
-                    id="btnJoinRoom"
-                    class="h-9 shrink-0 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold active:scale-95 transition"
-                >
-                    Entrar
-                </button>
-                <button
-                    type="button"
-                    id="btnCopyLink"
-                    class="h-9 shrink-0 px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold active:scale-95 transition whitespace-nowrap"
-                >
-                    Copiar enlace
-                </button>
-            </div>
-        </header>
+    <!-- Navegación de meses -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-2 flex items-center gap-2">
+      <button id="prevMonth" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">&lt;</button>
+      <select id="monthSelect" class="flex-1 h-10 rounded-xl border border-slate-200 px-2 text-sm font-semibold bg-white"></select>
+      <button id="nextMonth" class="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-slate-700">&gt;</button>
+      <button id="toggleAll" class="h-10 px-3 rounded-xl bg-slate-900 text-white text-xs font-semibold whitespace-nowrap">Ver todos</button>
+    </div>
 
-        <!-- Barra de navegación mes a mes -->
-        <section class="bg-white border border-slate-200 rounded-2xl p-2.5 shadow-sm flex items-center gap-2">
-            <button
-                type="button"
-                id="btnPrevMonth"
-                aria-label="Mes anterior"
-                class="w-10 h-10 shrink-0 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 active:scale-95 font-extrabold text-slate-800 flex items-center justify-center transition"
-            >
-                &lt;
+    <!-- Calendarios -->
+    <div id="calendarsContainer" class="space-y-4"></div>
+
+    <!-- Resúmenes -->
+    <div class="grid grid-cols-1 gap-3">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3">
+        <h2 class="text-sm font-bold text-slate-900 mb-2">👨 Yo (Paternidad)</h2>
+        <div id="statsYo" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </div>
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3">
+        <h2 class="text-sm font-bold text-slate-900 mb-2">👩 Mi mujer (Maternidad)</h2>
+        <div id="statsElla" class="grid grid-cols-2 gap-2 text-xs"></div>
+      </div>
+    </div>
+
+    <!-- Leyenda -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3">
+      <div class="flex flex-wrap gap-2 text-xs">
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-pink-500"></i> Nacimiento 👶</span>
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-blue-600"></i> Obligatoria</span>
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></i> Flexible</span>
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-amber-400"></i> Vacaciones</span>
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-purple-500"></i> Festivo</span>
+        <span class="inline-flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-sm bg-rose-500"></i> Examen</span>
+        <span class="inline-flex items-center gap-1">📝 Nota</span>
+      </div>
+    </div>
+
+    <!-- Exportar / Importar / Borrar -->
+    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 flex gap-2">
+      <button id="btnExport" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700">Exportar JSON</button>
+      <label class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 text-center cursor-pointer">
+        Importar JSON
+        <input id="inputImport" type="file" accept=".json,application/json" class="hidden" />
+      </label>
+      <button id="btnClear" class="px-3 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-600">Borrar todo</button>
+    </div>
+  </div>
+
+  <!-- Modal día -->
+  <div id="dayModal" class="fixed inset-0 bg-slate-900/50 hidden items-end sm:items-center justify-center z-50">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-4 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 id="modalTitle" class="text-base font-bold text-slate-900">Fecha</h3>
+        <button id="closeModal" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold">×</button>
+      </div>
+
+      <!-- Nota del día -->
+      <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-1.5">
+        <label for="dayNoteInput" class="block text-xs font-bold text-amber-900">📝 Nota del día</label>
+        <input id="dayNoteInput" type="text" placeholder="Ej: Vacuna 2 meses, viaje, pediatra..." class="w-full rounded-lg border border-amber-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-amber-400" />
+      </div>
+
+      <!-- Estado Yo -->
+      <div class="space-y-1.5">
+        <p class="text-xs font-bold text-slate-700">👨 Yo (Paternidad)</p>
+        <div id="optionsYo" class="grid grid-cols-3 gap-1.5"></div>
+      </div>
+
+      <!-- Estado Mi mujer -->
+      <div class="space-y-1.5">
+        <p class="text-xs font-bold text-slate-700">👩 Mi mujer (Maternidad)</p>
+        <div id="optionsElla" class="grid grid-cols-3 gap-1.5"></div>
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button id="btnSetBirth" class="flex-1 py-2.5 rounded-xl bg-pink-100 text-pink-800 text-xs font-semibold">👶 Marcar nacimiento</button>
+        <button id="btnSaveDay" class="flex-1 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'planificador_pareja_2027_local_v1';
+
+    const MONTHS = [
+      { y: 2027, m: 1, name: 'Febrero 2027' },
+      { y: 2027, m: 2, name: 'Marzo 2027' },
+      { y: 2027, m: 3, name: 'Abril 2027' },
+      { y: 2027, m: 4, name: 'Mayo 2027' },
+      { y: 2027, m: 5, name: 'Junio 2027' },
+      { y: 2027, m: 6, name: 'Julio 2027' },
+      { y: 2027, m: 7, name: 'Agosto 2027' },
+      { y: 2027, m: 8, name: 'Septiembre 2027' },
+      { y: 2027, m: 9, name: 'Octubre 2027' },
+      { y: 2027, m: 10, name: 'Noviembre 2027' },
+      { y: 2027, m: 11, name: 'Diciembre 2027' },
+      { y: 2028, m: 0, name: 'Enero 2028' },
+      { y: 2028, m: 1, name: 'Febrero 2028' }
+    ];
+
+    const STATUS_LIST = [
+      { id: '', label: 'Ninguno', bg: 'bg-slate-100', text: 'text-slate-600', dot: 'bg-transparent' },
+      { id: 'obligatoria', label: 'Obligatoria', bg: 'bg-blue-600', text: 'text-white', dot: 'bg-blue-600' },
+      { id: 'flexible', label: 'Flexible', bg: 'bg-emerald-500', text: 'text-white', dot: 'bg-emerald-500' },
+      { id: 'vacaciones', label: 'Vacaciones', bg: 'bg-amber-400', text: 'text-slate-900', dot: 'bg-amber-400' },
+      { id: 'festivo', label: 'Festivo', bg: 'bg-purple-500', text: 'text-white', dot: 'bg-purple-500' },
+      { id: 'examen', label: 'Examen', bg: 'bg-rose-500', text: 'text-white', dot: 'bg-rose-500' }
+    ];
+
+    const STATUS_MAP = Object.fromEntries(STATUS_LIST.map(s => [s.id, s]));
+
+    let state = { birthDate: '', days: {} };
+    let currentMonthIdx = 0;
+    let showAll = false;
+    let selectedDate = null;
+    let tempYo = '';
+    let tempElla = '';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            birthDate: parsed.birthDate || '',
+            days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {}
+          };
+        }
+      } catch (e) {
+        state = { birthDate: '', days: {} };
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function dateKey(y, m, d) { return `${y}-${pad(m + 1)}-${pad(d)}`; }
+
+    function formatHumanDate(key) {
+      if (!key) return 'Sin elegir';
+      const [y, m, d] = key.split('-').map(Number);
+      const monthsEs = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+      return `${d} ${monthsEs[m - 1]} ${y}`;
+    }
+
+    function renderMonthSelect() {
+      const sel = document.getElementById('monthSelect');
+      sel.innerHTML = MONTHS.map((m, idx) => `<option value="${idx}" ${idx === currentMonthIdx ? 'selected' : ''}>${m.name}</option>`).join('');
+    }
+
+    function renderCalendars() {
+      const container = document.getElementById('calendarsContainer');
+      const list = showAll ? MONTHS : [MONTHS[currentMonthIdx]];
+
+      container.innerHTML = list.map(info => {
+        const firstDay = new Date(info.y, info.m, 1);
+        const startOffset = (firstDay.getDay() + 6) % 7; // Lunes=0
+        const daysInMonth = new Date(info.y, info.m + 1, 0).getDate();
+
+        let cells = '';
+        for (let i = 0; i < startOffset; i++) {
+          cells += `<div class="day-cell rounded-lg bg-slate-50/60"></div>`;
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const key = dateKey(info.y, info.m, d);
+          const rec = state.days[key] || {};
+          const isBirth = state.birthDate === key;
+          const yoObj = STATUS_MAP[rec.yo || ''] || STATUS_MAP[''];
+          const ellaObj = STATUS_MAP[rec.ella || ''] || STATUS_MAP[''];
+          const note = (rec.note || '').trim();
+
+          const ringClass = isBirth ? 'ring-2 ring-pink-500 border-pink-400' : 'border-slate-200';
+          cells += `
+            <button data-date="${key}" class="day-btn day-cell relative flex flex-col justify-between p-0.5 rounded-lg border ${ringClass} bg-white overflow-hidden text-left active:scale-95 transition">
+              <div class="half-yo w-full h-3 ${rec.yo ? yoObj.bg : 'bg-transparent'}"></div>
+              <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-0.5">
+                <span class="text-xs font-bold leading-none ${isBirth ? 'text-pink-700' : 'text-slate-800'}">${d}${isBirth ? '👶' : ''}</span>
+                ${note ? `<span class="text-[9px] leading-tight text-amber-800 bg-amber-100/90 rounded px-0.5 mt-0.5 max-w-full truncate">📝${escapeHtml(note)}</span>` : ''}
+              </div>
+              <div class="half-ella w-full h-3 ${rec.ella ? ellaObj.bg : 'bg-transparent'}"></div>
             </button>
+          `;
+        }
 
-            <select
-                id="monthSelect"
-                aria-label="Seleccionar mes"
-                class="flex-1 min-w-0 h-10 rounded-xl border border-slate-300 bg-white px-2.5 text-sm font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900"
-            >
-                <!-- Opciones generadas por JS -->
-            </select>
-
-            <button
-                type="button"
-                id="btnNextMonth"
-                aria-label="Mes siguiente"
-                class="w-10 h-10 shrink-0 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 active:scale-95 font-extrabold text-slate-800 flex items-center justify-center transition"
-            >
-                &gt;
-            </button>
-
-            <button
-                type="button"
-                id="btnToggleAllMonths"
-                class="h-10 shrink-0 px-3 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 active:scale-95 transition whitespace-nowrap"
-            >
-                Ver todos los meses
-            </button>
-        </section>
-
-        <!-- Calendario principal (siempre visible y grande arriba) -->
-        <main id="calendarContainer" class="space-y-4">
-            <!-- Mes activo o lista completa de meses generados por JS -->
-        </main>
-
-        <!-- Contadores en tiempo real -->
-        <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <!-- Tarjeta YO -->
-            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
-                <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-slate-900"></span> Yo (Paternidad)
-                </h2>
-                <div class="grid grid-cols-2 gap-2 text-xs">
-                    <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-indigo-800">Obligatoria</span>
-                        <span id="meCountMandatory" class="font-extrabold text-indigo-950">0 d (0 sem)</span>
-                    </div>
-                    <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-emerald-800">Flexible</span>
-                        <span id="meCountFlexible" class="font-extrabold text-emerald-950">0 d (0 sem)</span>
-                    </div>
-                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-amber-900">Vacaciones</span>
-                        <span id="meCountVacation" class="font-extrabold text-[#111827]">0 d</span>
-                    </div>
-                    <div class="bg-violet-50 border border-violet-100 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-violet-800">Festivos</span>
-                        <span id="meCountHoliday" class="font-extrabold text-violet-950">0 d</span>
-                    </div>
-                    <div class="col-span-2 bg-rose-50 border border-rose-100 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-rose-800">Exámenes</span>
-                        <span id="meCountExam" class="font-extrabold text-rose-950">0 d</span>
-                    </div>
-                </div>
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3">
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-sm font-bold text-slate-900">${info.name}</h2>
+              <span class="text-[11px] font-medium text-slate-400">L – D</span>
             </div>
-
-            <!-- Tarjeta MI MUJER -->
-            <div class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
-                <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
-                    <span class="w-2.5 h-2.5 rounded-full bg-slate-400"></span> Mi mujer (Maternidad)
-                </h2>
-                <div class="grid grid-cols-2 gap-2 text-xs">
-                    <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-indigo-800">Obligatoria</span>
-                        <span id="wifeCountMandatory" class="font-extrabold text-indigo-950">0 d (0 sem)</span>
-                    </div>
-                    <div class="bg-emerald-50 border border-emerald-100 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-emerald-800">Flexible</span>
-                        <span id="wifeCountFlexible" class="font-extrabold text-emerald-950">0 d (0 sem)</span>
-                    </div>
-                    <div class="bg-amber-50 border border-amber-200 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-amber-900">Vacaciones</span>
-                        <span id="wifeCountVacation" class="font-extrabold text-[#111827]">0 d</span>
-                    </div>
-                    <div class="bg-violet-50 border border-violet-100 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-violet-800">Festivos</span>
-                        <span id="wifeCountHoliday" class="font-extrabold text-violet-950">0 d</span>
-                    </div>
-                    <div class="col-span-2 bg-rose-50 border border-rose-100 rounded-xl p-2 flex items-center justify-between">
-                        <span class="font-semibold text-rose-800">Exámenes</span>
-                        <span id="wifeCountExam" class="font-extrabold text-rose-950">0 d</span>
-                    </div>
-                </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-500 mb-1">
+              <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
             </div>
-        </section>
+            <div class="grid grid-cols-7 gap-1">${cells}</div>
+          </div>
+        `;
+      }).join('');
 
-        <!-- Leyenda compacta de colores -->
-        <section class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm">
-            <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-semibold text-slate-700">
-                <span class="flex items-center gap-1.5">
-                    <span class="w-3.5 h-3.5 rounded bg-[#ec4899] inline-block"></span> Nacimiento 👶
-                </span>
-                <span class="flex items-center gap-1.5">
-                    <span class="w-3.5 h-3.5 rounded bg-[#4f46e5] inline-block"></span> Obligatoria
-                </span>
-                <span class="flex items-center gap-1.5">
-                    <span class="w-3.5 h-3.5 rounded bg-[#10b981] inline-block"></span> Flexible
-                </span>
-                <span class="flex items-center gap-1.5">
-                    <span class="w-3.5 h-3.5 rounded bg-[#f59e0b] inline-block"></span> Vacaciones
-                </span>
-                <span class="flex items-center gap-1.5">
-                    <span class="w-3.5 h-3.5 rounded bg-[#8b5cf6] inline-block"></span> Festivo
-                </span>
-                <span class="flex items-center gap-1.5">
-                    <span class="w-3.5 h-3.5 rounded bg-[#e11d48] inline-block"></span> Examen
-                </span>
-                <span class="flex items-center gap-1.5">
-                    <span>📝</span> Nota guardada
-                </span>
-            </div>
-        </section>
+      document.querySelectorAll('.day-btn').forEach(btn => {
+        btn.addEventListener('click', () => openDayModal(btn.dataset.date));
+      });
 
-        <!-- Botones de copia de seguridad y borrado -->
-        <section class="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-2.5">
-            <div class="grid grid-cols-3 gap-2">
-                <button
-                    type="button"
-                    id="btnExport"
-                    class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-bold transition"
-                >
-                    Exportar JSON
-                </button>
-                <label class="py-2.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-bold text-center cursor-pointer transition flex items-center justify-center">
-                    Importar JSON
-                    <input type="file" id="inputImport" accept="application/json" class="hidden">
-                </label>
-                <button
-                    type="button"
-                    id="btnClearAll"
-                    class="py-2.5 px-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition"
-                >
-                    Borrar todo
-                </button>
-            </div>
-            <p id="userIdHint" class="text-center text-[10px] text-slate-400 break-all">
-                Sincronización en tiempo real activa · v3 con Notas
-            </p>
-        </section>
+      document.getElementById('birthLabel').textContent = `👶 Fecha de nacimiento: ${formatHumanDate(state.birthDate)}`;
+      renderStats();
+    }
 
-        <footer class="text-center text-[11px] text-slate-400 pb-6">
-            Febrero 2027 – Febrero 2028
-        </footer>
-    </div>
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[m]));
+    }
 
-    <!-- Modal / Bottom Sheet para editar un día (NOTA DESTACADA ARRIBA) -->
-    <div id="dayModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-[2px]">
-        <div class="sheet-animate bg-white w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-4 sm:p-5 shadow-2xl space-y-4">
-            <!-- Cabecera -->
-            <div class="flex items-start justify-between gap-2">
-                <div>
-                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Editar fecha</p>
-                    <h3 id="modalDateTitle" class="text-base sm:text-lg font-extrabold text-slate-900">Lunes, 15 de febrero de 2027</h3>
-                </div>
-                <button
-                    type="button"
-                    id="btnCloseModal"
-                    aria-label="Cerrar"
-                    class="w-9 h-9 shrink-0 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center"
-                >
-                    ✕
-                </button>
-            </div>
+    function renderStats() {
+      const yo = { obligatoria: 0, flexible: 0, vacaciones: 0, festivo: 0, examen: 0 };
+      const ella = { obligatoria: 0, flexible: 0, vacaciones: 0, festivo: 0, examen: 0 };
+      Object.values(state.days).forEach(rec => {
+        if (rec.yo && yo[rec.yo] !== undefined) yo[rec.yo]++;
+        if (rec.ella && ella[rec.ella] !== undefined) ella[rec.ella]++;
+      });
 
-            <!-- 1. SECCIÓN DESTACADA ARRIBA: NOTA DEL DÍA -->
-            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-3 space-y-2.5">
-                <label for="noteInput" class="flex items-center justify-between text-xs font-extrabold text-amber-950">
-                    <span class="flex items-center gap-1.5 text-sm">📝 Nota del día</span>
-                    <span class="text-[10px] font-semibold text-amber-800">Visible en el calendario</span>
-                </label>
-                <textarea
-                    id="noteInput"
-                    rows="2"
-                    maxlength="120"
-                    placeholder="Ej: Thailand, Vacuna 2 meses, Examen..."
-                    class="w-full rounded-xl border border-amber-300 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500 resize-none"
-                ></textarea>
-                <div class="flex items-center gap-2">
-                    <button
-                        type="button"
-                        id="btnSaveNote"
-                        class="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#111827] text-xs font-extrabold active:scale-95 transition shadow-sm"
-                    >
-                        Guardar nota
-                    </button>
-                    <button
-                        type="button"
-                        id="btnDeleteNote"
-                        class="hidden py-2.5 px-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold active:scale-95 transition"
-                    >
-                        Borrar nota
-                    </button>
-                </div>
-            </div>
+      const makeHtml = (c) => `
+        <div class="bg-blue-50 text-blue-800 rounded-lg px-2 py-1.5 flex justify-between"><span>Obligatoria</span><strong>${c.obligatoria} d (${(c.obligatoria/7).toFixed(1)}s)</strong></div>
+        <div class="bg-emerald-50 text-emerald-800 rounded-lg px-2 py-1.5 flex justify-between"><span>Flexible</span><strong>${c.flexible} d (${(c.flexible/7).toFixed(1)}s)</strong></div>
+        <div class="bg-amber-50 text-amber-800 rounded-lg px-2 py-1.5 flex justify-between"><span>Vacaciones</span><strong>${c.vacaciones} d</strong></div>
+        <div class="bg-purple-50 text-purple-800 rounded-lg px-2 py-1.5 flex justify-between"><span>Festivos</span><strong>${c.festivo} d</strong></div>
+        <div class="bg-rose-50 text-rose-800 rounded-lg px-2 py-1.5 flex justify-between col-span-2"><span>Exámenes</span><strong>${c.examen} d</strong></div>
+      `;
+      document.getElementById('statsYo').innerHTML = makeHtml(yo);
+      document.getElementById('statsElla').innerHTML = makeHtml(ella);
+    }
 
-            <!-- 2. SELECTORES DE TIPO DE DÍA -->
-            <div class="space-y-3 pt-1 border-t border-slate-100">
-                <!-- Para quién -->
-                <div class="space-y-1.5">
-                    <p class="text-xs font-bold text-slate-600">¿Para quién?</p>
-                    <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl">
-                        <button type="button" data-target="me" class="modal-target-btn py-2 rounded-lg text-xs font-extrabold bg-slate-900 text-white transition">
-                            Yo
-                        </button>
-                        <button type="button" data-target="wife" class="modal-target-btn py-2 rounded-lg text-xs font-extrabold text-slate-700 hover:bg-slate-200 transition">
-                            Mi mujer
-                        </button>
-                        <button type="button" data-target="both" class="modal-target-btn py-2 rounded-lg text-xs font-extrabold text-slate-700 hover:bg-slate-200 transition">
-                            Ambos
-                        </button>
-                    </div>
-                </div>
+    function renderModalOptions() {
+      const makeBtns = (selected, target) => STATUS_LIST.map(s => {
+        const active = selected === s.id ? 'ring-2 ring-slate-900 scale-[1.02]' : 'opacity-85';
+        return `<button type="button" data-target="${target}" data-val="${s.id}" class="opt-btn py-2 px-2 rounded-xl text-xs font-semibold ${s.bg} ${s.text} ${active}">${s.label}</button>`;
+      }).join('');
 
-                <!-- Alcance -->
-                <div class="space-y-1.5">
-                    <p class="text-xs font-bold text-slate-600">Alcance:</p>
-                    <div class="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl">
-                        <button type="button" data-scope="day" class="modal-scope-btn py-2 rounded-lg text-xs font-extrabold bg-white text-slate-900 shadow-sm transition">
-                            Solo este día
-                        </button>
-                        <button type="button" data-scope="week" class="modal-scope-btn py-2 rounded-lg text-xs font-extrabold text-slate-700 hover:bg-slate-200 transition">
-                            Toda la semana (L-V)
-                        </button>
-                    </div>
-                </div>
+      document.getElementById('optionsYo').innerHTML = makeBtns(tempYo, 'yo');
+      document.getElementById('optionsElla').innerHTML = makeBtns(tempElla, 'ella');
 
-                <!-- Qué marcar -->
-                <div class="space-y-1.5">
-                    <p class="text-xs font-bold text-slate-600">Tipo de día:</p>
-                    <div class="grid grid-cols-2 gap-2">
-                        <button type="button" data-type="birth" class="modal-type-btn col-span-2 py-2.5 px-2 rounded-xl bg-[#ec4899] hover:bg-pink-600 text-white text-xs font-extrabold active:scale-95 transition shadow-sm flex items-center justify-center gap-1.5">
-                            <span>👶</span> Nacimiento de la niña
-                        </button>
-                        <button type="button" data-type="mandatory" class="modal-type-btn py-2.5 px-2 rounded-xl bg-[#4f46e5] hover:bg-indigo-700 text-white text-xs font-extrabold active:scale-95 transition shadow-sm">
-                            Obligatoria
-                        </button>
-                        <button type="button" data-type="flexible" class="modal-type-btn py-2.5 px-2 rounded-xl bg-[#10b981] hover:bg-emerald-600 text-white text-xs font-extrabold active:scale-95 transition shadow-sm">
-                            Flexible
-                        </button>
-                        <button type="button" data-type="vacation" class="modal-type-btn py-2.5 px-2 rounded-xl bg-[#f59e0b] hover:bg-amber-500 text-[#111827] text-xs font-extrabold active:scale-95 transition shadow-sm">
-                            Vacaciones
-                        </button>
-                        <button type="button" data-type="holiday" class="modal-type-btn py-2.5 px-2 rounded-xl bg-[#8b5cf6] hover:bg-violet-600 text-white text-xs font-extrabold active:scale-95 transition shadow-sm">
-                            Festivo
-                        </button>
-                        <button type="button" data-type="exam" class="modal-type-btn py-2.5 px-2 rounded-xl bg-[#e11d48] hover:bg-rose-700 text-white text-xs font-extrabold active:scale-95 transition shadow-sm">
-                            Examen
-                        </button>
-                        <button type="button" data-type="clear" class="modal-type-btn py-2.5 px-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-extrabold active:scale-95 transition">
-                            Quitar marca
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+      document.querySelectorAll('.opt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (btn.dataset.target === 'yo') tempYo = btn.dataset.val;
+          else tempElla = btn.dataset.val;
+          renderModalOptions();
+        });
+      });
+    }
 
-    <!-- Modal de confirmación para "Borrar todo" -->
-    <div id="confirmClearModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
-        <div class="bg-white w-full max-w-xs rounded-2xl p-5 shadow-2xl space-y-4 text-center">
-            <h3 class="text-base font-extrabold text-slate-900">¿Borrar todos los días?</h3>
-            <p class="text-xs text-slate-600">Se eliminarán todas las marcas y notas de «Yo» y «Mi mujer» en la sala compartida.</p>
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" id="btnCancelClear" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
-                    Cancelar
-                </button>
-                <button type="button" id="btnConfirmClear" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition">
-                    Sí, borrar todo
-                </button>
-            </div>
-        </div>
-    </div>
+    function openDayModal(key) {
+      selectedDate = key;
+      const rec = state.days[key] || {};
+      tempYo = rec.yo || '';
+      tempElla = rec.ella || '';
+      document.getElementById('modalTitle').textContent = formatHumanDate(key);
+      document.getElementById('dayNoteInput').value = rec.note || '';
+      renderModalOptions();
+      const modal = document.getElementById('dayModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
 
-    <!-- Toast de aviso -->
-    <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] opacity-0 pointer-events-none transition-all duration-300 -translate-y-4">
-        <div id="toastMsg" class="bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap">
-            Guardado
-        </div>
-    </div>
+    function closeDayModal() {
+      const modal = document.getElementById('dayModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
 
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    document.getElementById('closeModal').addEventListener('click', closeDayModal);
+    document.getElementById('dayModal').addEventListener('click', e => {
+      if (e.target.id === 'dayModal') closeDayModal();
+    });
 
-        // Configuración proporcionada por el entorno
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+    document.getElementById('btnSaveDay').addEventListener('click', () => {
+      if (!selectedDate) return;
+      const note = document.getElementById('dayNoteInput').value.trim();
+      if (!tempYo && !tempElla && !note) {
+        delete state.days[selectedDate];
+      } else {
+        state.days[selectedDate] = { yo: tempYo, ella: tempElla, note };
+      }
+      saveState();
+      renderCalendars();
+      closeDayModal();
+    });
 
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        let unsubscribeSnapshot = null;
+    document.getElementById('btnSetBirth').addEventListener('click', () => {
+      if (!selectedDate) return;
+      state.birthDate = state.birthDate === selectedDate ? '' : selectedDate;
+      saveState();
+      renderCalendars();
+      closeDayModal();
+    });
 
-        const MONTH_NAMES = [
-            'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-            'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-        ];
-        const DAY_NAMES_FULL = [
-            'Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'
-        ];
-        const DAY_HEADERS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+    document.getElementById('btnBirthDate').addEventListener('click', () => {
+      const target = state.birthDate || '2027-02-16';
+      openDayModal(target);
+    });
 
-        // 13 meses: Febrero 2027 a Febrero 2028
-        const MONTHS = [];
-        for (let i = 1; i <= 13; i++) {
-            MONTHS.push({
-                year: 2027 + Math.floor(i / 12),
-                month: i % 12
-            });
+    document.getElementById('prevMonth').addEventListener('click', () => {
+      showAll = false;
+      currentMonthIdx = (currentMonthIdx - 1 + MONTHS.length) % MONTHS.length;
+      renderMonthSelect();
+      renderCalendars();
+    });
+
+    document.getElementById('nextMonth').addEventListener('click', () => {
+      showAll = false;
+      currentMonthIdx = (currentMonthIdx + 1) % MONTHS.length;
+      renderMonthSelect();
+      renderCalendars();
+    });
+
+    document.getElementById('monthSelect').addEventListener('change', e => {
+      showAll = false;
+      currentMonthIdx = Number(e.target.value);
+      renderCalendars();
+    });
+
+    document.getElementById('toggleAll').addEventListener('click', e => {
+      showAll = !showAll;
+      e.target.textContent = showAll ? 'Ver 1 mes' : 'Ver todos';
+      renderCalendars();
+    });
+
+    document.getElementById('btnExport').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'planificador_2027_backup.json';
+      a.click();
+    });
+
+    document.getElementById('inputImport').addEventListener('change', e => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          state = {
+            birthDate: parsed.birthDate || '',
+            days: parsed.days && typeof parsed.days === 'object' ? parsed.days : {}
+          };
+          saveState();
+          renderCalendars();
+          alert('Calendario importado correctamente.');
+        } catch (err) {
+          alert('El archivo no es un JSON válido.');
         }
-
-        // Colores de alto contraste
-        const TYPE_STYLES = {
-            mandatory: { bg: 'bg-[#4f46e5]', isDark: true },
-            flexible:  { bg: 'bg-[#10b981]', isDark: true },
-            vacation:  { bg: 'bg-[#f59e0b]', isDark: false },
-            holiday:   { bg: 'bg-[#8b5cf6]', isDark: true },
-            exam:      { bg: 'bg-[#e11d48]', isDark: true }
-        };
-
-        function sanitizeRoomCode(code) {
-            return (code || '').toLowerCase().replace(/[^a-z0-9-_]/g, '-').replace(/-+/g, '-').slice(0, 40) || 'familia-2027';
-        }
-
-        function getInitialRoomCode() {
-            const params = new URLSearchParams(window.location.search);
-            const raw = params.get('sala');
-            return raw && raw.trim() ? sanitizeRoomCode(raw.trim()) : 'familia-2027';
-        }
-
-        // Estado inicial completamente en blanco (v3 con notes)
-        const state = {
-            roomCode: getInitialRoomCode(),
-            currentMonthIndex: 0,
-            showAllMonths: false,
-            birthDate: null,
-            me: {},
-            wife: {},
-            notes: {} // { "YYYY-MM-DD": "texto de nota" }
-        };
-
-        const modalState = {
-            selectedDate: null,
-            target: 'me',
-            scope: 'day'
-        };
-
-        let toastTimer = null;
-
-        // --- Indicador de sincronización ---
-        function setSyncStatus(mode, text) {
-            const badge = document.getElementById('syncBadge');
-            const dot = document.getElementById('syncDot');
-            const label = document.getElementById('syncText');
-            label.textContent = text;
-
-            if (mode === 'connected') {
-                badge.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
-                dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-            } else if (mode === 'syncing') {
-                badge.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
-                dot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
-            } else {
-                badge.className = 'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200';
-                dot.className = 'w-2 h-2 rounded-full bg-rose-500';
-            }
-        }
-
-        // --- Utilidades de fecha en hora local ---
-        function formatDateISO(date) {
-            const y = date.getFullYear();
-            const m = String(date.getMonth() + 1).padStart(2, '0');
-            const d = String(date.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
-        }
-
-        function parseDateISO(str) {
-            const parts = str.split('-').map(Number);
-            return new Date(parts[0], parts[1] - 1, parts[2]);
-        }
-
-        function addDays(date, days) {
-            const copy = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-            copy.setDate(copy.getDate() + days);
-            return copy;
-        }
-
-        function getMonday(date) {
-            const day = date.getDay();
-            const diff = day === 0 ? -6 : 1 - day;
-            return addDays(date, diff);
-        }
-
-        function formatReadableDate(dateStr) {
-            const d = parseDateISO(dateStr);
-            return `${DAY_NAMES_FULL[d.getDay()]}, ${d.getDate()} de ${MONTH_NAMES[d.getMonth()].toLowerCase()} de ${d.getFullYear()}`;
-        }
-
-        function escapeHTML(str) {
-            return String(str)
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;')
-                .replace(/'/g, '&#39;');
-        }
-
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toastMsg').textContent = msg;
-            toast.classList.remove('opacity-0', '-translate-y-4');
-            toast.classList.add('opacity-100', 'translate-y-0');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.classList.remove('opacity-100', 'translate-y-0');
-                toast.classList.add('opacity-0', '-translate-y-4');
-            }, 2000);
-        }
-
-        // --- Firestore (Strict path + Auth before queries) ---
-        function getRoomDocRef(roomCode) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'planificador_salas', roomCode);
-        }
-
-        async function saveToCloud() {
-            if (!db || !currentUser) return;
-            setSyncStatus('syncing', 'Sincronizando...');
-            try {
-                await setDoc(getRoomDocRef(state.roomCode), {
-                    birthDate: state.birthDate || null,
-                    me: state.me,
-                    wife: state.wife,
-                    notes: state.notes,
-                    updatedAt: Date.now()
-                });
-                setSyncStatus('connected', 'Conectado');
-            } catch (err) {
-                console.error('Error guardando en la nube:', err);
-                setSyncStatus('offline', 'Sin conexión');
-                showToast('No se pudo sincronizar el cambio');
-            }
-        }
-
-        function subscribeToRoom(roomCode) {
-            if (unsubscribeSnapshot) {
-                unsubscribeSnapshot();
-                unsubscribeSnapshot = null;
-            }
-            if (!db || !currentUser) {
-                setSyncStatus('offline', 'Sin conexión');
-                return;
-            }
-
-            setSyncStatus('syncing', 'Sincronizando...');
-            const ref = getRoomDocRef(roomCode);
-
-            unsubscribeSnapshot = onSnapshot(
-                ref,
-                (snapshot) => {
-                    if (snapshot.exists()) {
-                        const data = snapshot.data();
-                        state.birthDate = data.birthDate || null;
-                        state.me = (data.me && typeof data.me === 'object') ? data.me : {};
-                        state.wife = (data.wife && typeof data.wife === 'object') ? data.wife : {};
-                        state.notes = (data.notes && typeof data.notes === 'object') ? data.notes : {};
-                    } else {
-                        state.birthDate = null;
-                        state.me = {};
-                        state.wife = {};
-                        state.notes = {};
-                    }
-                    renderCalendar();
-                    updateStats();
-                    setSyncStatus('connected', 'Conectado');
-                },
-                (err) => {
-                    console.error('Error en suscripción en tiempo real:', err);
-                    setSyncStatus('offline', 'Sin conexión');
-                }
-            );
-        }
-
-        async function initFirebase() {
-            if (!firebaseConfig) {
-                setSyncStatus('offline', 'Sin conexión');
-                return;
-            }
-            try {
-                const app = initializeApp(firebaseConfig);
-                db = getFirestore(app);
-                auth = getAuth(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                currentUser = auth.currentUser;
-                const userIdHint = document.getElementById('userIdHint');
-                if (userIdHint && currentUser) {
-                    userIdHint.textContent = `Sala: ${state.roomCode} · ID: ${currentUser.uid}`;
-                }
-                subscribeToRoom(state.roomCode);
-            } catch (err) {
-                console.error('Error inicializando Firebase:', err);
-                setSyncStatus('offline', 'Sin conexión');
-            }
-        }
-
-        // --- Renderizar calendario ---
-        function createMonthCard(monthInfo) {
-            const { year, month } = monthInfo;
-            const card = document.createElement('section');
-            card.className = 'bg-white border border-slate-200 rounded-2xl p-2.5 sm:p-4 shadow-sm';
-
-            const header = document.createElement('div');
-            header.className = 'flex items-center justify-between mb-3 pb-2 border-b border-slate-100';
-            header.innerHTML = `
-                <h2 class="text-lg font-extrabold text-slate-900">
-                    ${MONTH_NAMES[month]} <span class="text-slate-400 font-bold">${year}</span>
-                </h2>
-                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">L – D</span>
-            `;
-            card.appendChild(header);
-
-            const weekRow = document.createElement('div');
-            weekRow.className = 'grid grid-cols-7 gap-1 sm:gap-1.5 mb-2 text-center';
-            DAY_HEADERS.forEach((dh, idx) => {
-                const span = document.createElement('span');
-                span.className = `text-xs font-extrabold ${idx >= 5 ? 'text-slate-400' : 'text-slate-600'}`;
-                span.textContent = dh;
-                weekRow.appendChild(span);
-            });
-            card.appendChild(weekRow);
-
-            const daysGrid = document.createElement('div');
-            daysGrid.className = 'grid grid-cols-7 gap-1 sm:gap-1.5';
-
-            const firstDay = new Date(year, month, 1);
-            const lastDay = new Date(year, month + 1, 0);
-            const startOffset = (firstDay.getDay() + 6) % 7;
-
-            for (let i = 0; i < startOffset; i++) {
-                const empty = document.createElement('div');
-                empty.className = 'h-14 sm:h-16';
-                daysGrid.appendChild(empty);
-            }
-
-            for (let d = 1; d <= lastDay.getDate(); d++) {
-                const dateObj = new Date(year, month, d);
-                const dateStr = formatDateISO(dateObj);
-                const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
-                const isBirth = state.birthDate === dateStr;
-                const noteText = (state.notes && state.notes[dateStr]) ? String(state.notes[dateStr]).trim() : '';
-
-                const meType = state.me[dateStr] || null;
-                const wifeType = state.wife[dateStr] || null;
-
-                const meStyle = meType ? TYPE_STYLES[meType] : null;
-                const wifeStyle = wifeType ? TYPE_STYLES[wifeType] : null;
-
-                const topBg = isBirth ? 'bg-[#ec4899]' : (meStyle ? meStyle.bg : 'bg-transparent');
-                const bottomBg = isBirth ? 'bg-[#ec4899]' : (wifeStyle ? wifeStyle.bg : 'bg-transparent');
-
-                let numClass = isWeekend ? 'text-slate-500' : 'text-slate-900';
-                if (isBirth) {
-                    numClass = 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]';
-                } else if (meStyle && wifeStyle) {
-                    numClass = (meStyle.isDark || wifeStyle.isDark)
-                        ? 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]'
-                        : 'text-[#111827]';
-                } else if (meStyle) {
-                    numClass = meStyle.isDark
-                        ? 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]'
-                        : 'text-[#111827]';
-                } else if (wifeStyle) {
-                    numClass = wifeStyle.isDark
-                        ? 'text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]'
-                        : 'text-[#111827]';
-                }
-
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className =
-                    'day-cell relative h-14 sm:h-16 rounded-xl overflow-hidden flex flex-col ' +
-                    (isBirth ? 'border-2 border-[#be185d] ring-2 ring-pink-300 ' : 'border border-slate-200 ') +
-                    (isWeekend ? 'bg-slate-100' : 'bg-white');
-
-                const birthBadge = isBirth
-                    ? '<span class="pointer-events-none absolute top-0.5 right-0.5 text-[10px] leading-none">👶</span>'
-                    : '';
-
-                const noteIcon = noteText
-                    ? '<span class="pointer-events-none absolute top-0.5 left-0.5 text-[9px] leading-none">📝</span>'
-                    : '';
-
-                const notePill = noteText
-                    ? `<span class="pointer-events-none absolute bottom-0.5 inset-x-0.5 rounded bg-white/90 text-slate-900 text-[8px] sm:text-[9px] font-bold leading-tight px-0.5 truncate text-center shadow-sm">${escapeHTML(noteText)}</span>`
-                    : '';
-
-                const numPosClass = noteText ? 'pb-2.5' : '';
-
-                btn.innerHTML = `
-                    <div class="w-full flex-1 ${topBg}"></div>
-                    <div class="w-full flex-1 ${bottomBg}"></div>
-                    <span class="pointer-events-none absolute inset-0 flex items-center justify-center text-sm sm:text-base font-extrabold ${numClass} ${numPosClass}">${d}</span>
-                    ${noteIcon}
-                    ${birthBadge}
-                    ${notePill}
-                `;
-
-                if (noteText) {
-                    btn.title = `${d} ${MONTH_NAMES[month]}: ${noteText}`;
-                }
-
-                btn.addEventListener('click', () => openModal(dateStr));
-                daysGrid.appendChild(btn);
-            }
-
-            card.appendChild(daysGrid);
-            return card;
-        }
-
-        function renderCalendar() {
-            const container = document.getElementById('calendarContainer');
-            container.innerHTML = '';
-
-            if (state.showAllMonths) {
-                MONTHS.forEach(m => container.appendChild(createMonthCard(m)));
-            } else {
-                container.appendChild(createMonthCard(MONTHS[state.currentMonthIndex]));
-            }
-
-            document.getElementById('monthSelect').value = String(state.currentMonthIndex);
-            const prevBtn = document.getElementById('btnPrevMonth');
-            const nextBtn = document.getElementById('btnNextMonth');
-            prevBtn.disabled = state.showAllMonths || state.currentMonthIndex === 0;
-            nextBtn.disabled = state.showAllMonths || state.currentMonthIndex === MONTHS.length - 1;
-            prevBtn.classList.toggle('opacity-40', prevBtn.disabled);
-            nextBtn.classList.toggle('opacity-40', nextBtn.disabled);
-        }
-
-        function formatWeeks(days) {
-            const weeks = days / 5;
-            return Number.isInteger(weeks) ? String(weeks) : weeks.toFixed(1);
-        }
-
-        function updateStats() {
-            const birthLabel = document.getElementById('birthDateLabel');
-            if (birthLabel) {
-                if (state.birthDate) {
-                    const bd = parseDateISO(state.birthDate);
-                    birthLabel.textContent = `${bd.getDate()} ${MONTH_NAMES[bd.getMonth()]} ${bd.getFullYear()}`;
-                } else {
-                    birthLabel.textContent = 'Sin elegir';
-                }
-            }
-
-            ['me', 'wife'].forEach(key => {
-                const counts = { mandatory: 0, flexible: 0, vacation: 0, holiday: 0, exam: 0 };
-                const map = state[key];
-                Object.keys(map).forEach(dateStr => {
-                    const type = map[dateStr];
-                    if (Object.prototype.hasOwnProperty.call(counts, type)) {
-                        counts[type]++;
-                    }
-                });
-
-                document.getElementById(`${key}CountMandatory`).textContent = `${counts.mandatory} d (${formatWeeks(counts.mandatory)} sem)`;
-                document.getElementById(`${key}CountFlexible`).textContent = `${counts.flexible} d (${formatWeeks(counts.flexible)} sem)`;
-                document.getElementById(`${key}CountVacation`).textContent = `${counts.vacation} d`;
-                document.getElementById(`${key}CountHoliday`).textContent = `${counts.holiday} d`;
-                document.getElementById(`${key}CountExam`).textContent = `${counts.exam} d`;
-            });
-        }
-
-        // --- Modal editar día y nota ---
-        function openModal(dateStr) {
-            modalState.selectedDate = dateStr;
-            document.getElementById('modalDateTitle').textContent = formatReadableDate(dateStr);
-
-            const existingNote = (state.notes && state.notes[dateStr]) ? String(state.notes[dateStr]) : '';
-            document.getElementById('noteInput').value = existingNote;
-            document.getElementById('btnDeleteNote').classList.toggle('hidden', !existingNote.trim());
-
-            syncModalButtons();
-            document.getElementById('dayModal').classList.remove('hidden');
-        }
-
-        function closeModal() {
-            document.getElementById('dayModal').classList.add('hidden');
-            modalState.selectedDate = null;
-        }
-
-        function syncModalButtons() {
-            document.querySelectorAll('.modal-target-btn').forEach(btn => {
-                const active = btn.dataset.target === modalState.target;
-                btn.className = `modal-target-btn py-2 rounded-lg text-xs font-extrabold transition ${
-                    active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-700 hover:bg-slate-200'
-                }`;
-            });
-            document.querySelectorAll('.modal-scope-btn').forEach(btn => {
-                const active = btn.dataset.scope === modalState.scope;
-                btn.className = `modal-scope-btn py-2 rounded-lg text-xs font-extrabold transition ${
-                    active ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-700 hover:bg-slate-200'
-                }`;
-            });
-        }
-
-        async function saveNote() {
-            if (!modalState.selectedDate) return;
-            const text = document.getElementById('noteInput').value.trim();
-
-            if (text) {
-                state.notes[modalState.selectedDate] = text;
-            } else {
-                delete state.notes[modalState.selectedDate];
-            }
-
-            renderCalendar();
-            closeModal();
-            await saveToCloud();
-            showToast(text ? '📝 Nota guardada' : 'Nota eliminada');
-        }
-
-        async function deleteNote() {
-            if (!modalState.selectedDate) return;
-            delete state.notes[modalState.selectedDate];
-            document.getElementById('noteInput').value = '';
-            renderCalendar();
-            closeModal();
-            await saveToCloud();
-            showToast('Nota borrada');
-        }
-
-        async function applySelection(type) {
-            if (!modalState.selectedDate) return;
-
-            if (type === 'birth') {
-                state.birthDate = modalState.selectedDate;
-                renderCalendar();
-                updateStats();
-                closeModal();
-                await saveToCloud();
-                showToast('👶 Fecha de nacimiento guardada');
-                return;
-            }
-
-            const targets = modalState.target === 'both' ? ['me', 'wife'] : [modalState.target];
-            const dates = [];
-
-            if (modalState.scope === 'week') {
-                const mon = getMonday(parseDateISO(modalState.selectedDate));
-                for (let i = 0; i < 5; i++) {
-                    dates.push(formatDateISO(addDays(mon, i)));
-                }
-            } else {
-                dates.push(modalState.selectedDate);
-            }
-
-            if (type === 'clear' && dates.includes(state.birthDate)) {
-                state.birthDate = null;
-            }
-
-            targets.forEach(key => {
-                dates.forEach(ds => {
-                    if (type === 'clear') {
-                        delete state[key][ds];
-                    } else {
-                        state[key][ds] = type;
-                    }
-                });
-            });
-
-            renderCalendar();
-            updateStats();
-            closeModal();
-            await saveToCloud();
-        }
-
-        // --- Selector de meses ---
-        function populateMonthSelect() {
-            const select = document.getElementById('monthSelect');
-            select.innerHTML = '';
-            MONTHS.forEach((m, idx) => {
-                const opt = document.createElement('option');
-                opt.value = String(idx);
-                opt.textContent = `${MONTH_NAMES[m.month]} ${m.year}`;
-                select.appendChild(opt);
-            });
-        }
-
-        // --- Copiar enlace de sala ---
-        function copyRoomLink() {
-            const url = new URL(window.location.href);
-            url.searchParams.set('sala', state.roomCode);
-            const textarea = document.createElement('textarea');
-            textarea.value = url.toString();
-            textarea.style.position = 'fixed';
-            textarea.style.opacity = '0';
-            document.body.appendChild(textarea);
-            textarea.select();
-            try {
-                document.execCommand('copy');
-                showToast('Enlace de sala copiado');
-            } catch (e) {
-                showToast('No se pudo copiar el enlace');
-            }
-            document.body.removeChild(textarea);
-        }
-
-        // --- Exportar / Importar JSON ---
-        function exportJSON() {
-            const payload = {
-                version: 3,
-                roomCode: state.roomCode,
-                birthDate: state.birthDate,
-                me: state.me,
-                wife: state.wife,
-                notes: state.notes
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `planificador_${state.roomCode}_2027_2028.json`;
-            a.click();
-            URL.revokeObjectURL(url);
-            showToast('JSON exportado');
-        }
-
-        function importJSON(file) {
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                try {
-                    const data = JSON.parse(e.target.result);
-                    if (!data || typeof data !== 'object' || !data.me || !data.wife) {
-                        throw new Error('Formato inválido');
-                    }
-                    state.birthDate = data.birthDate || null;
-                    state.me = data.me;
-                    state.wife = data.wife;
-                    state.notes = (data.notes && typeof data.notes === 'object') ? data.notes : {};
-                    renderCalendar();
-                    updateStats();
-                    await saveToCloud();
-                    showToast('Copia importada y sincronizada');
-                } catch (err) {
-                    showToast('Archivo JSON no válido');
-                }
-            };
-            reader.readAsText(file);
-        }
-
-        // --- Eventos ---
-        function bindEvents() {
-            document.getElementById('btnPrevMonth').addEventListener('click', () => {
-                if (state.currentMonthIndex > 0) {
-                    state.currentMonthIndex--;
-                    renderCalendar();
-                }
-            });
-
-            document.getElementById('btnNextMonth').addEventListener('click', () => {
-                if (state.currentMonthIndex < MONTHS.length - 1) {
-                    state.currentMonthIndex++;
-                    renderCalendar();
-                }
-            });
-
-            document.getElementById('monthSelect').addEventListener('change', (e) => {
-                state.currentMonthIndex = Number(e.target.value);
-                state.showAllMonths = false;
-                document.getElementById('btnToggleAllMonths').textContent = 'Ver todos los meses';
-                renderCalendar();
-            });
-
-            document.getElementById('btnToggleAllMonths').addEventListener('click', function () {
-                state.showAllMonths = !state.showAllMonths;
-                this.textContent = state.showAllMonths ? 'Ver 1 mes' : 'Ver todos los meses';
-                renderCalendar();
-            });
-
-            // Sala compartida
-            const roomInput = document.getElementById('roomCodeInput');
-            roomInput.value = state.roomCode;
-
-            document.getElementById('btnJoinRoom').addEventListener('click', () => {
-                const newCode = sanitizeRoomCode(roomInput.value);
-                roomInput.value = newCode;
-                if (newCode === state.roomCode) return;
-                state.roomCode = newCode;
-                const url = new URL(window.location.href);
-                url.searchParams.set('sala', newCode);
-                window.history.replaceState({}, '', url.toString());
-                const userIdHint = document.getElementById('userIdHint');
-                if (userIdHint && currentUser) {
-                    userIdHint.textContent = `Sala: ${state.roomCode} · ID: ${currentUser.uid}`;
-                }
-                subscribeToRoom(newCode);
-                showToast(`Sala cambiada a "${newCode}"`);
-            });
-
-            document.getElementById('btnCopyLink').addEventListener('click', copyRoomLink);
-
-            // Modal editar día y nota
-            document.getElementById('btnCloseModal').addEventListener('click', closeModal);
-            document.getElementById('dayModal').addEventListener('click', function (e) {
-                if (e.target === this) closeModal();
-            });
-
-            document.getElementById('btnSaveNote').addEventListener('click', saveNote);
-            document.getElementById('btnDeleteNote').addEventListener('click', deleteNote);
-
-            document.querySelectorAll('.modal-target-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    modalState.target = btn.dataset.target;
-                    syncModalButtons();
-                });
-            });
-
-            document.querySelectorAll('.modal-scope-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    modalState.scope = btn.dataset.scope;
-                    syncModalButtons();
-                });
-            });
-
-            document.querySelectorAll('.modal-type-btn').forEach(btn => {
-                btn.addEventListener('click', () => applySelection(btn.dataset.type));
-            });
-
-            // Confirmación borrar todo
-            document.getElementById('btnClearAll').addEventListener('click', () => {
-                document.getElementById('confirmClearModal').classList.remove('hidden');
-            });
-
-            document.getElementById('btnCancelClear').addEventListener('click', () => {
-                document.getElementById('confirmClearModal').classList.add('hidden');
-            });
-
-            document.getElementById('btnConfirmClear').addEventListener('click', async () => {
-                state.birthDate = null;
-                state.me = {};
-                state.wife = {};
-                state.notes = {};
-                renderCalendar();
-                updateStats();
-                document.getElementById('confirmClearModal').classList.add('hidden');
-                await saveToCloud();
-                showToast('Calendario y notas borrados');
-            });
-
-            // Exportar / Importar
-            document.getElementById('btnExport').addEventListener('click', exportJSON);
-            document.getElementById('inputImport').addEventListener('change', (e) => {
-                if (e.target.files && e.target.files[0]) {
-                    importJSON(e.target.files[0]);
-                    e.target.value = '';
-                }
-            });
-        }
-
-        // --- Arranque ---
-        populateMonthSelect();
-        bindEvents();
-        renderCalendar();
-        updateStats();
-        initFirebase();
-    </script>
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btnClear').addEventListener('click', () => {
+      if (confirm('¿Seguro que quieres borrar todos los días y notas?')) {
+        state = { birthDate: '', days: {} };
+        saveState();
+        renderCalendars();
+      }
+    });
+
+    loadState();
+    renderMonthSelect();
+    renderCalendars();
+  </script>
 </body>
 </html>
